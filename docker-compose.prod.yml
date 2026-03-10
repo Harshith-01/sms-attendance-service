@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  timetable-attendance-service:
+    image: ${CI_REGISTRY_IMAGE}:${IMAGE_TAG:-latest}
+    container_name: timetable-attendance-service
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      INTERNAL_SERVICE_NAME: ${INTERNAL_SERVICE_NAME:-timetable-attendance-service}
+      INTERNAL_ALLOWED_SERVICES: ${INTERNAL_ALLOWED_SERVICES}
+    ports:
+      - "8006:8000"
+    networks:
+      - school-network
+
+networks:
+  school-network:
+    external: true
