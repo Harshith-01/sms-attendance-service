@@ -1,10 +1,30 @@
-#!/usr/bin/env sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 
-IMAGE_TAG=${1:-latest}
+SERVICE_NAME="${SERVICE_NAME:-attendance-service}"
+PROJECT_DIR="${PROJECT_DIR:-/opt/attendance-service}"
+LEGACY_PROJECT_DIR="/opt/timetable-attendance-service"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+IMAGE_TAG="${IMAGE_TAG:-latest}"
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
 
-echo "Deploying timetable-attendance-service with tag: ${IMAGE_TAG}"
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+if [ ! -d "$PROJECT_DIR" ] && [ -d "$LEGACY_PROJECT_DIR" ]; then
+	PROJECT_DIR="$LEGACY_PROJECT_DIR"
+fi
 
-echo "Deployment completed"
+cd "$PROJECT_DIR"
+
+export IMAGE_TAG
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+	git fetch --all --prune
+	git checkout "$DEPLOY_BRANCH"
+	git pull --rebase origin "$DEPLOY_BRANCH"
+fi
+
+docker compose -f "$COMPOSE_FILE" pull || true
+docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+
+docker image prune -f
+
+echo "${SERVICE_NAME} deployed"

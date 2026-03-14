@@ -10,12 +10,16 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
-      INTERNAL_SERVICE_NAME: ${INTERNAL_SERVICE_NAME:-timetable-attendance-service}
+      INTERNAL_SERVICE_NAME: ${INTERNAL_SERVICE_NAME:-attendance-service}
       INTERNAL_ALLOWED_SERVICES: ${INTERNAL_ALLOWED_SERVICES}
+      SERVICE_NAME: ${SERVICE_NAME:-attendance-service}
     ports:
       - "8006:8000"
     networks:
-      - school-network
+      school-network:
+        aliases:
+          - attendance-service
+          - timetable-attendance-service
 
 networks:
   school-network:

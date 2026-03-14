@@ -21,6 +21,8 @@ Health endpoint: `/health`
 - Excel upload for absences (`.xlsx`)
 - Admin-only absence override flow
 - Student attendance history and summary endpoints
+- Class and school attendance analytics endpoints
+- Teacher slot authorization for session creation and bulk absence upload
 
 ## Security and Guardrails
 
@@ -50,6 +52,17 @@ All routes are under `/timetable-attendance`.
 - `PATCH /attendance/absences/{absence_id}/override`
 - `GET /attendance/students/{student_id}/history`
 - `GET /attendance/students/{student_id}/summary`
+- `GET /attendance/analytics/class/{class_section_id}`
+- `GET /attendance/analytics/school`
+
+## Behavior Updates (2026)
+
+- Teacher attendance operations are now timetable-bound.
+	- When role is `TEACHER`, session creation and bulk uploads validate that the teacher is assigned to the same class/subject/period slot for the given date.
+	- Teacher-created attendance sessions require both `subject_id` and `period_no`.
+- Analytics endpoints were added for dashboard/reporting use:
+	- Class analytics includes low-attendance detection against configured threshold.
+	- School analytics provides term-level session/absence totals with class breakdown.
 
 ## Environment Variables
 

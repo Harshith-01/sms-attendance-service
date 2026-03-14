@@ -8,7 +8,7 @@ from decimal import Decimal
 import openpyxl
 from fastapi.encoders import jsonable_encoder
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -195,13 +195,27 @@ def get_attendance_setting(db: Session, class_section_id: int):
     return default_model
 
 
-def create_attendance_session(db: Session, payload: AttendanceSessionCreate, actor_user_id: str):
+def create_attendance_session(db: Session, payload: AttendanceSessionCreate, actor_user_id: str, actor_role: str | None = None):
     setting = get_attendance_setting(db, payload.class_section_id)
 
     if setting.lock_after_days >= 0:
         lock_cutoff = date.today() - timedelta(days=setting.lock_after_days)
         if payload.attendance_date < lock_cutoff:
             raise HTTPException(status_code=400, detail="Attendance date is locked by policy")
+
+    if (actor_role or "").upper() == "TEACHER":
+        teacher_id = _resolve_teacher_id_for_user(db, actor_user_id)
+        if not teacher_id:
+            raise HTTPException(status_code=403, detail="Teacher profile not found")
+        _ensure_teacher_can_mark_attendance(
+            db,
+            teacher_id=teacher_id,
+            class_section_id=payload.class_section_id,
+            academic_term_id=payload.academic_term_id,
+            attendance_date=payload.attendance_date,
+            subject_id=payload.subject_id,
+            period_no=payload.period_no,
+        )
 
     model = AttendanceSession(
         **payload.model_dump(),
@@ -227,6 +241,75 @@ def _validate_absence_type(absence_type: str) -> str:
     if normalized not in allowed:
         raise HTTPException(status_code=400, detail=f"Invalid absence_type: {absence_type}")
     return normalized
+
+
+def _resolve_teacher_id_for_user(db: Session, user_id: str) -> str | None:
+    row = db.execute(
+        text("SELECT id FROM teachers WHERE user_id = :user_id LIMIT 1"),
+        {"user_id": user_id},
+    ).first()
+    return row[0] if row else None
+
+
+def _ensure_teacher_can_mark_attendance(
+    db: Session,
+    teacher_id: str,
+    class_section_id: int,
+    academic_term_id: int,
+    attendance_date: date,
+    subject_id: int | None,
+    period_no: int | None,
+) -> None:
+    if subject_id is None or period_no is None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Teachers must provide both subject_id and period_no when creating attendance sessions. "
+                "Configure timetable first and submit attendance against an assigned slot."
+            ),
+        )
+
+    weekday = attendance_date.isoweekday()
+
+    class_slot_exists = (
+        db.query(TimetableEntry.id)
+        .filter(
+            TimetableEntry.class_section_id == class_section_id,
+            TimetableEntry.academic_term_id == academic_term_id,
+            TimetableEntry.weekday == weekday,
+            TimetableEntry.period_no == period_no,
+            TimetableEntry.subject_id == subject_id,
+            TimetableEntry.is_active.is_(True),
+        )
+        .first()
+    )
+    if not class_slot_exists:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No timetable entry found for the selected class, term, subject, date, and period. "
+                "Create the timetable slot before marking attendance."
+            ),
+        )
+
+    teacher_assignment = (
+        db.query(TimetableEntry.id)
+        .filter(
+            TimetableEntry.class_section_id == class_section_id,
+            TimetableEntry.academic_term_id == academic_term_id,
+            TimetableEntry.weekday == weekday,
+            TimetableEntry.period_no == period_no,
+            TimetableEntry.subject_id == subject_id,
+            TimetableEntry.teacher_id == teacher_id,
+            TimetableEntry.is_active.is_(True),
+        )
+        .first()
+    )
+    if not teacher_assignment:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not assigned to this class/subject timetable slot and cannot mark attendance for it",
+        )
 
 
 def _upsert_absence_row(db: Session, session: AttendanceSession, row: AttendanceAbsenceRow, actor_user_id: str):
@@ -296,12 +379,40 @@ def _upsert_absence_row(db: Session, session: AttendanceSession, row: Attendance
     )
 
 
-def bulk_upsert_absences(db: Session, session_id: int, payload: AttendanceBulkAbsencePayload, actor_user_id: str):
+def bulk_upsert_absences(
+    db: Session,
+    session_id: int,
+    payload: AttendanceBulkAbsencePayload,
+    actor_user_id: str,
+    actor_role: str | None = None,
+):
     session = db.get(AttendanceSession, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Attendance session not found")
     if session.status == "LOCKED":
         raise HTTPException(status_code=400, detail="Attendance session is locked")
+
+    if (actor_role or "").upper() == "TEACHER":
+        teacher_id = _resolve_teacher_id_for_user(db, actor_user_id)
+        if not teacher_id:
+            raise HTTPException(status_code=403, detail="Teacher profile not found")
+        if session.subject_id is None or session.period_no is None:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Attendance session is missing subject_id or period_no. "
+                    "Ask an admin to create a valid session before uploading absences."
+                ),
+            )
+        _ensure_teacher_can_mark_attendance(
+            db,
+            teacher_id=teacher_id,
+            class_section_id=session.class_section_id,
+            academic_term_id=session.academic_term_id,
+            attendance_date=session.attendance_date,
+            subject_id=session.subject_id,
+            period_no=session.period_no,
+        )
 
     unique_rows = {row.student_id: row for row in payload.rows}.values()
     for row in unique_rows:
