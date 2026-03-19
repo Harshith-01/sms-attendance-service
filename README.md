@@ -21,13 +21,16 @@ Health endpoint: `/health`
 - Excel upload for absences (`.xlsx`)
 - Admin-only absence override flow
 - Student attendance history and summary endpoints
+- Teacher attendance mark and bulk-mark endpoints
+- Teacher leave request and approval workflow
+- Teacher attendance summary and school-wide teacher attendance reports
 - Class and school attendance analytics endpoints
 - Teacher slot authorization for session creation and bulk absence upload
 
 ## Security and Guardrails
 
 - JWT Bearer authentication
-- Role-based access control (`ADMIN`, `TEACHER`, `STUDENT`, `SERVICE`)
+- Role-based access control (`ADMIN`, `TEACHER`, `STUDENT`, `NON_TEACHING_STAFF`, `SERVICE`)
 - Internal service token support with caller identity header (`X-Internal-Service`)
 - Global and route-level rate limiting via `slowapi`
 - Trusted host middleware (`ALLOWED_HOSTS`)
@@ -52,6 +55,12 @@ All routes are under `/timetable-attendance`.
 - `PATCH /attendance/absences/{absence_id}/override`
 - `GET /attendance/students/{student_id}/history`
 - `GET /attendance/students/{student_id}/summary`
+- `POST /attendance/teachers/mark`
+- `POST /attendance/teachers/bulk-mark`
+- `POST /attendance/teachers/leave-requests`
+- `PATCH /attendance/teachers/leave-requests/{leave_id}`
+- `GET /attendance/teachers/{teacher_id}/summary`
+- `GET /attendance/reports/teachers/school`
 - `GET /attendance/analytics/class/{class_section_id}`
 - `GET /attendance/analytics/school`
 
@@ -63,6 +72,10 @@ All routes are under `/timetable-attendance`.
 - Analytics endpoints were added for dashboard/reporting use:
 	- Class analytics includes low-attendance detection against configured threshold.
 	- School analytics provides term-level session/absence totals with class breakdown.
+- Teacher attendance and leave management were added for operational HR/academic workflows:
+	- Single and bulk teacher attendance marking supports `PRESENT`, `ABSENT`, `LATE`, `ON_LEAVE`.
+	- Teachers can submit leave requests; admins can approve/reject/update leave lifecycle states.
+	- Teacher summary/report endpoints expose present/absent/leave day rollups for dashboards.
 
 ## Environment Variables
 

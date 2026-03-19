@@ -7,10 +7,6 @@ BEGIN;
 -- Role hierarchy expansion
 -- ------------------------------------------------------------------
 INSERT INTO public.roles (role_name)
-SELECT 'SUPERADMIN1'
-WHERE NOT EXISTS (SELECT 1 FROM public.roles WHERE role_name = 'SUPERADMIN1');
-
-INSERT INTO public.roles (role_name)
 SELECT 'SUPERADMIN'
 WHERE NOT EXISTS (SELECT 1 FROM public.roles WHERE role_name = 'SUPERADMIN');
 
@@ -145,5 +141,46 @@ CREATE TABLE IF NOT EXISTS public.attendance_audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_attendance_audit_logs_created
 ON public.attendance_audit_logs (created_at DESC);
+
+-- ------------------------------------------------------------------
+-- Teacher attendance + leave management
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.teacher_attendance (
+    id BIGSERIAL PRIMARY KEY,
+    teacher_id VARCHAR(20) NOT NULL REFERENCES public.teachers(id) ON DELETE CASCADE,
+    attendance_date DATE NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PRESENT',
+    notes TEXT,
+    marked_by VARCHAR(20) NOT NULL REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_teacher_attendance_day UNIQUE (teacher_id, attendance_date),
+    CONSTRAINT chk_teacher_attendance_status CHECK (status IN ('PRESENT','ABSENT','LATE','ON_LEAVE'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_teacher_attendance_date
+ON public.teacher_attendance (attendance_date);
+
+CREATE TABLE IF NOT EXISTS public.teacher_leave_requests (
+    id BIGSERIAL PRIMARY KEY,
+    teacher_id VARCHAR(20) NOT NULL REFERENCES public.teachers(id) ON DELETE CASCADE,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    leave_type VARCHAR(30) NOT NULL DEFAULT 'CASUAL',
+    reason TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    requested_by VARCHAR(20) NOT NULL REFERENCES public.users(id) ON DELETE SET NULL,
+    approved_by VARCHAR(20) REFERENCES public.users(id) ON DELETE SET NULL,
+    approved_at TIMESTAMP,
+    remarks TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_teacher_leave_date_range CHECK (end_date >= start_date),
+    CONSTRAINT chk_teacher_leave_status CHECK (status IN ('PENDING','APPROVED','REJECTED','CANCELLED')),
+    CONSTRAINT chk_teacher_leave_type CHECK (leave_type IN ('CASUAL','SICK','EARNED','UNPAID','OTHER'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_teacher_leave_status
+ON public.teacher_leave_requests (status);
 
 COMMIT;

@@ -145,3 +145,47 @@ class AttendanceSummaryOut(StrictBase):
     attendance_percent: Decimal
     min_required_percent: Decimal
     status: str
+
+
+class TeacherAttendanceCreate(StrictBase):
+    teacher_id: ShortStr20
+    attendance_date: date
+    status: ShortStr20 = "PRESENT"
+    notes: Optional[LongStr500] = None
+
+
+class TeacherAttendanceBulkRow(StrictBase):
+    teacher_id: ShortStr20
+    attendance_date: date
+    status: ShortStr20 = "PRESENT"
+    notes: Optional[LongStr500] = None
+
+
+class TeacherAttendanceBulkCreate(StrictBase):
+    rows: list[TeacherAttendanceBulkRow] = Field(min_length=1, max_length=2000)
+
+
+class TeacherLeaveCreate(StrictBase):
+    teacher_id: ShortStr20
+    start_date: date
+    end_date: date
+    leave_type: ShortStr30 = "CASUAL"
+    reason: LongStr500
+
+
+class TeacherLeaveDecision(StrictBase):
+    status: ShortStr20
+    remarks: Optional[LongStr500] = None
+
+
+class TeacherAttendanceReportFilters(StrictBase):
+    start_date: date
+    end_date: date
+    teacher_id: Optional[ShortStr20] = None
+
+
+class StudentAttendanceReportFilters(StrictBase):
+    start_date: date
+    end_date: date
+    class_section_id: Optional[int] = None
+    academic_term_id: Optional[int] = None

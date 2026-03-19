@@ -217,3 +217,47 @@ class AttendanceAuditLog(Base):
     old_data = Column(JSONB)
     new_data = Column(JSONB)
     created_at = Column(DateTime(timezone=False), nullable=False, server_default=func.now())
+
+
+class TeacherAttendance(Base):
+    __tablename__ = "teacher_attendance"
+
+    id = Column(BigInteger, primary_key=True)
+    teacher_id = Column(String(20), ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
+    attendance_date = Column(Date, nullable=False)
+    status = Column(String(20), nullable=False, default="PRESENT")
+    notes = Column(Text)
+    marked_by = Column(String(20), ForeignKey("users.id", ondelete="SET NULL"), nullable=False)
+    created_at = Column(DateTime(timezone=False), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=False), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("teacher_id", "attendance_date", name="uq_teacher_attendance_day"),
+        CheckConstraint("status IN ('PRESENT','ABSENT','LATE','ON_LEAVE')", name="chk_teacher_attendance_status"),
+        Index("idx_teacher_attendance_date", "attendance_date"),
+    )
+
+
+class TeacherLeaveRequest(Base):
+    __tablename__ = "teacher_leave_requests"
+
+    id = Column(BigInteger, primary_key=True)
+    teacher_id = Column(String(20), ForeignKey("teachers.id", ondelete="CASCADE"), nullable=False)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    leave_type = Column(String(30), nullable=False, default="CASUAL")
+    reason = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="PENDING")
+    requested_by = Column(String(20), ForeignKey("users.id", ondelete="SET NULL"), nullable=False)
+    approved_by = Column(String(20), ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at = Column(DateTime(timezone=False))
+    remarks = Column(Text)
+    created_at = Column(DateTime(timezone=False), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=False), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("end_date >= start_date", name="chk_teacher_leave_date_range"),
+        CheckConstraint("status IN ('PENDING','APPROVED','REJECTED','CANCELLED')", name="chk_teacher_leave_status"),
+        CheckConstraint("leave_type IN ('CASUAL','SICK','EARNED','UNPAID','OTHER')", name="chk_teacher_leave_type"),
+        Index("idx_teacher_leave_status", "status"),
+    )
