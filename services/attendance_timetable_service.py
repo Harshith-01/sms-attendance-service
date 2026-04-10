@@ -11,6 +11,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from core.db_errors import db_integrity_http_exception
 
 from models.sql_models import (
     AttendanceAbsence,
@@ -64,7 +65,7 @@ def create_period(db: Session, payload: TimetablePeriodCreate, actor_user_id: st
         return model
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Period conflict for class-section slot") from exc
+        raise db_integrity_http_exception(exc, fallback_status=409, fallback_detail="Period conflict for class-section slot")
 
 
 def list_periods(db: Session, class_section_id: int, academic_term_id: int):
@@ -126,7 +127,7 @@ def create_timetable_entry(db: Session, payload: TimetableEntryCreate, actor_use
         return model
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Class slot is already allocated") from exc
+        raise db_integrity_http_exception(exc, fallback_status=409, fallback_detail="Class slot is already allocated")
 
 
 def list_class_timetable(db: Session, class_section_id: int, academic_term_id: int):
@@ -232,7 +233,7 @@ def create_attendance_session(db: Session, payload: AttendanceSessionCreate, act
         return model
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Attendance session already exists for slot") from exc
+        raise db_integrity_http_exception(exc, fallback_status=409, fallback_detail="Attendance session already exists for slot")
 
 
 def _validate_absence_type(absence_type: str) -> str:
